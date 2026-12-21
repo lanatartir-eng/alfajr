@@ -56,6 +56,8 @@ header p{margin:0;color:var(--mute);font-size:14px}
 .hempty{color:var(--mute);font-size:14px;text-align:center;padding:10px}
 .adm{margin-top:12px;background:none;border:1px solid var(--acc2);color:var(--acc2);border-radius:10px;padding:6px 14px;font:inherit;cursor:pointer}
 .savebtn{margin:0;background:var(--acc2);color:#0a1122;border-color:var(--acc2);font-weight:700;font-size:17px;padding:9px 44px}
+.drop{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:12px;margin:6px 0 12px}
+.barrow{background:var(--bg2);border:1px solid var(--line)!important;border-radius:12px;margin-top:8px;padding:12px 12px}
 .foot{text-align:center;color:var(--mute);font-size:12px;margin-top:22px}
 </style>
 </head>
@@ -103,16 +105,30 @@ var ADMIN=false,isAdm=false,openG_={},UNL=false;
 function pinForm(msg){document.getElementById('admin').innerHTML='<div class="who">لوحة المشرفة</div><div style="text-align:center"><div style="color:var(--mute);margin-bottom:10px">أدخلي الرمز السري</div><input id="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" style="background:var(--bg2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font:inherit;font-size:20px;text-align:center;width:140px;letter-spacing:6px" onkeydown="if(event.key===\'Enter\')checkPin()"> <button class="adm" style="margin:0 6px" onclick="checkPin()">دخول</button><div style="color:#e58;margin-top:10px;font-size:14px">'+(msg||'')+'</div></div>'}
 function checkPin(){var v=document.getElementById('pin').value;if(v==='1234'){UNL=true;render()}else pinForm('الرمز غلط')}
 function toggleAdmin(){ADMIN=!ADMIN;if(!ADMIN)UNL=false;render();window.scrollTo(0,0)}
-function openG(i){openG_[i]=!openG_[i];render()}
-function renderAdmin(){if(!UNL){pinForm();return}var all=0,rows=NAMES.map(function(x,i){var o=data[x]||{},ks=Object.keys(o).filter(function(k){return dayPts(o[k])>0||o[k].e}).sort();var t=total(x);all+=t;return {i:i,x:x,o:o,ks:ks,t:t,ex:ks.filter(function(k){return o[k].e}).length}});
-rows.sort(function(a,b){return b.t-a.t});
-var h='<div class="who">لوحة المشرفة</div><div class="sum" style="margin:0 0 14px;border:0;padding:0"><div><span>مجموع كل البنات :</span><b>'+all+'</b></div></div>';
-rows.forEach(function(r){h+='<div class="hrow" onclick="openG('+r.i+')"><div class="d">'+r.x+'<small>'+r.ks.length+' يوم مسجّل'+(r.ks.length?' · من '+fmt(r.ks[0]):'')+(r.ex?' · معذورة '+r.ex:'')+'</small></div><span class="p">'+r.t+'</span></div>';
-if(openG_[r.i]){h+='<div style="padding:0 6px 10px">'+(r.ks.length?r.ks.slice().reverse().map(function(k){var e=r.o[k].e;return '<div class="hrow" style="cursor:default;font-size:14px"><div class="d">'+fmt(k)+'<small>'+wd(k)+'</small></div>'+(e?'<span class="b">معذورة '+(e===1?'١':'٢')+'</span>':'')+'<span class="p">'+dayPts(r.o[k])+'</span></div>'}).join(''):'<div class="hempty">ما سجّلت شي بعد</div>')+'</div>'}});
+function renderAdmin(){if(!UNL){pinForm();return}
+var all=0,rows=NAMES.map(function(x,i){var o=data[x]||{},ks=Object.keys(o).filter(function(k){return dayPts(o[k])>0||o[k].e}).sort();all+=total(x);return {i:i,x:x,o:o,ks:ks,t:total(x)}});
+var h='<div class="who">لوحة المشرفة</div>'
++'<div class="date"><button onclick="shift(1)" aria-label="التالي">›</button><b>'+fmt(day)+'</b><button onclick="shift(-1)" aria-label="السابق">‹</button></div><div class="hij">'+wd(day)+' · '+hij(day)+'</div>'
++'<div class="sum" style="margin:0 0 12px;border:0;padding:0"><div><span>مجموع كل البنات :</span><b>'+all+'</b></div></div>';
+rows.forEach(function(r){var op=!!openG_[r.i],rr=((data[r.x]||{})[day])||{c:[],e:0};
+h+='<div class="hrow barrow'+(op?' cur':'')+'" onclick="openG('+r.i+')"><div class="d">'+r.x+'<small>اليوم: '+dayPts(rr)+' · '+r.ks.length+' يوم مسجّل</small></div><span class="p">'+r.t+'</span><span style="color:var(--mute);font-size:12px">'+(op?'▲':'▼')+'</span></div>';
+if(op){var q=rec(r.x,day);h+='<div class="drop">';
+TASKS.forEach(function(t,k){var on=q.c.indexOf(k)>=0;h+='<div class="task'+(on?' on':'')+'" style="cursor:default;pointer-events:none"><div class="box">✓</div><span class="t">'+t[0]+'</span><span class="pts">('+t[1]+')</span></div>'});
+h+=(q.e?'<div style="text-align:center;margin-top:12px"><span class="b" style="font-size:14px;color:var(--acc2);border:1px solid var(--acc2);border-radius:8px;padding:3px 12px">معذورة '+(q.e===1?'١':'٢')+'</span></div>':'')
++'<div class="sum"><div><span>المجموع اليومي :</span><b>'+dayPts(q)+'</b></div>'+totalRow(r.x)+'</div>'
++'<div class="hist"><h3>السجل</h3>';
+if(!r.ks.length)h+='<div class="hempty">ما في أيام مسجّلة بعد</div>';
+r.ks.slice().reverse().forEach(function(k){var e=r.o[k].e;h+='<div class="hrow'+(k===day?' cur':'')+'" onclick="goDay(\''+k+'\')"><div class="d">'+fmt(k)+'<small>'+wd(k)+' · '+hij(k)+'</small></div>'+(e?'<span class="b">معذورة '+(e===1?'١':'٢')+'</span>':'')+'<span class="p">'+dayPts(r.o[k])+'</span></div>'});
+h+='</div></div>'}});
 document.getElementById('admin').innerHTML=h}
+function openG(i){var was=openG_[i];openG_={};EDT=false;if(!was){openG_[i]=true;cur=i}render()}
+function goDay(d){day=d;render()}
+function admToggle(i,t){var r=rec(NAMES[i],day),k=r.c.indexOf(t);if(k<0)r.c.push(t);else r.c.splice(k,1);cur=i;save();render()}
+function admEx(i,v){var r=rec(NAMES[i],day);r.e=r.e===v?0:v;cur=i;save();render()}
 function fb(t){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');note('انتسخ! ابعتيه للمشرفة')}catch(e){note(t)}document.body.removeChild(a)}
 function copySum(){var n=NAMES[cur],r=rec(n,day);var t='🌙 الفجر يصنع أهله\n'+n+'\n'+fmt(day)+'\nمجموع اليوم: '+dayPts(r)+'\nالمجموع الكلي: '+total(n);if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){note('انتسخ! ابعتيه للمشرفة')},function(){fb(t)})}else fb(t)}
 function doSave(b){save();b.innerHTML='تم الحفظ<br>شكرًا يا وردة 🌹';b.style.lineHeight='1.7';setTimeout(function(){b.textContent='حفظ';b.style.lineHeight=''},2500)}
+function goGirl(i){cur=i;ADMIN=false;render();window.scrollTo(0,0)}
 function goTo(d){day=d;render();window.scrollTo(0,0)}
 function shift(n){var p=day.split('-');var d=new Date(+p[0],+p[1]-1,+p[2]+n);day=iso(d);render()}
 function toggle(i){var r=rec(NAMES[cur],day),k=r.c.indexOf(i);if(k<0)r.c.push(i);else r.c.splice(k,1);save();render()}
