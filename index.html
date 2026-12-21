@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>الفجر يصنع أهله</title>
+<meta name="claude:search" content="لوحة نقاط يومية هادئة بعنوان «الفجر يصنع أهله» لمجموعة بنات: الاستيقاظ للفجر والأذكار والورد القرآني. النقاط مشتركة ومحفوظة، مع ترتيب ومجموع كلي ولوحة للمشرفة. تصميم داكن. يشبه جدول متابعة العبادات أو تحدي الفجر.">
 <meta name="description" content="موقع هادئ بعنوان «الفجر يصنع أهله» للوحات نقاط يومية لمجموعة من البنات: الاستيقاظ للفجر، الأذكار، الورد القرآني وغيرها، مع مجموع يومي وكلي وخيار معذورة. تصميم داكن وهادئ. يشبه جدول متابعة العبادات أو تحدي الفجر.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
@@ -82,11 +83,15 @@ var NAMES=["رلى","زينب","لقاء","أسماء","مرح","بسملة","م
 var TASKS=[["الاستيقاظ عند الأذان أو قبله",20],["أذكار الصباح وورد الاستغفار",10],["عدم استخدام الهاتف حتى الشروق",10],["الورد القرآني",10],["إيقاظ أحد أفراد الأسرة/الرفيقة",10],["استثمار البكور في العلم والعمل النافع",10],["إرسال مشاركة فجريّة",5],["مشاهدة اللقاء",15],["نشر فائدة من اللقاء",5]];
 var data={};
 try{data=JSON.parse(localStorage.getItem('fajr_v1')||'{}')}catch(e){data={}}
-var DB=null;
+var DB=null,wq={},pend={};
 function note(t){var e=document.getElementById('note');if(e)e.textContent=t}
-function save(){var n=NAMES[cur];
-if(DB){DB.doc('girls/g'+cur).set({name:n,days:data[n]||{}}).catch(function(){note('ما قدرت أحفظ، تأكدي إنك مدعوّة بصلاحية التسجيل')});return}
-try{localStorage.setItem('fajr_v1',JSON.stringify(data))}catch(e){}}
+function local(){try{localStorage.setItem('fajr_v1',JSON.stringify(data));localStorage.setItem('fajr_adj',JSON.stringify(ADJ))}catch(e){}}
+function save(){var i=cur,n=NAMES[i];local();
+if(!DB)return Promise.resolve(false);
+var body={name:n,days:JSON.parse(JSON.stringify(data[n]||{})),adj:ADJ[n]||0,total:total(n)};
+pend[i]=(pend[i]||0)+1;
+var q=(wq[i]||Promise.resolve()).then(function(){return DB.doc('girls/g'+i).set(body)}).then(function(){return true},function(){note('ما قدرت أحفظ، تأكدي إنك مدعوّة بصلاحية التسجيل');return false}).then(function(ok){pend[i]--;return ok});
+wq[i]=q;return q}
 function iso(d){var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(x<10?'0':'')+x}
 var cur=0,day=iso(new Date());
 function rec(n,d){data[n]=data[n]||{};data[n][d]=data[n][d]||{c:[],e:0};return data[n][d]}
@@ -97,7 +102,7 @@ function total(n){var s=0;var o=data[n]||{};for(var k in o)s+=dayPts(o[k]);retur
 function totalRow(n){var t=total(n);
 if(EDT)return '<div><span>المجموع الكلي :</span><span><input id="adj" type="number" inputmode="numeric" value="'+t+'" style="background:var(--bg2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:4px;font:inherit;font-size:17px;width:84px;text-align:center"> <button class="adm" style="margin:0 4px;padding:3px 10px" onclick="saveTotal()">حفظ</button><button class="adm" style="margin:0;padding:3px 10px;border-color:var(--mute);color:var(--mute)" onclick="EDT=false;render()">إلغاء</button></span></div>';
 return '<div><span>المجموع الكلي :</span><span><b>'+t+'</b> <button class="adm" style="margin:0 6px;padding:2px 10px" onclick="EDT=true;render()">تعديل</button></span></div>'+(ADJ[n]?'<div style="font-size:12px;color:var(--mute)"><span>منها تعديل يدوي: '+(ADJ[n]>0?'+':'')+ADJ[n]+'</span></div>':'')}
-function saveTotal(){var n=NAMES[cur],v=parseInt(document.getElementById('adj').value,10);if(isNaN(v))return;var base=total(n)-(ADJ[n]||0);var a=v-base;if(a)ADJ[n]=a;else delete ADJ[n];try{localStorage.setItem('fajr_adj',JSON.stringify(ADJ))}catch(e){}EDT=false;render()}
+function saveTotal(){var n=NAMES[cur],v=parseInt(document.getElementById('adj').value,10);if(isNaN(v))return;var base=total(n)-(ADJ[n]||0);var a=v-base;if(a)ADJ[n]=a;else delete ADJ[n];EDT=false;save();render()}
 function fmt(d){var p=d.split('-');return (+p[2])+'/'+(+p[1])+'/'+p[0]}
 function hij(d){try{var p=d.split('-');return new Date(+p[0],+p[1]-1,+p[2],12).toLocaleDateString('ar-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'long',year:'numeric'})}catch(e){return ''}}
 function wd(d){try{var p=d.split('-');return new Date(+p[0],+p[1]-1,+p[2],12).toLocaleDateString('ar',{weekday:'long'})}catch(e){return ''}}
@@ -127,7 +132,7 @@ function admToggle(i,t){var r=rec(NAMES[i],day),k=r.c.indexOf(t);if(k<0)r.c.push
 function admEx(i,v){var r=rec(NAMES[i],day);r.e=r.e===v?0:v;cur=i;save();render()}
 function fb(t){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');note('انتسخ! ابعتيه للمشرفة')}catch(e){note(t)}document.body.removeChild(a)}
 function copySum(){var n=NAMES[cur],r=rec(n,day);var t='🌙 الفجر يصنع أهله\n'+n+'\n'+fmt(day)+'\nمجموع اليوم: '+dayPts(r)+'\nالمجموع الكلي: '+total(n);if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){note('انتسخ! ابعتيه للمشرفة')},function(){fb(t)})}else fb(t)}
-function doSave(b){save();b.innerHTML='تم الحفظ<br>شكرًا يا وردة 🌹';b.style.lineHeight='1.7';setTimeout(function(){b.textContent='حفظ';b.style.lineHeight=''},2500)}
+function doSave(b){Promise.resolve(save()).then(function(ok){if(DB&&!ok){b.textContent='ما انحفظ، جرّبي مرة ثانية';setTimeout(function(){b.textContent='حفظ'},2500);return}b.innerHTML='تم الحفظ<br>شكرًا يا وردة 🌹';b.style.lineHeight='1.7';setTimeout(function(){b.textContent='حفظ';b.style.lineHeight=''},2500)})}
 function goGirl(i){cur=i;ADMIN=false;render();window.scrollTo(0,0)}
 function goTo(d){day=d;render();window.scrollTo(0,0)}
 function shift(n){var p=day.split('-');var d=new Date(+p[0],+p[1]-1,+p[2]+n);day=iso(d);render()}
@@ -160,6 +165,19 @@ var t=iso(new Date());document.getElementById('today').innerHTML='<span>اليو
 function setToday(){var t=iso(new Date());document.getElementById('today').innerHTML='<span>اليوم: '+wd(t)+' '+fmt(t)+'</span><small>'+hij(t)+'</small>'}
 var last=iso(new Date());
 document.addEventListener('visibilitychange',function(){var t=iso(new Date());if(t!==last){if(day===last)day=t;last=t;setToday();render()}});
+(async function(){
+var db=null;
+try{if(window.claude&&claude.use)db=await claude.use('db')}catch(e){}
+if(!db){note('تُحفظ النقاط على هذا الجهاز فقط');return}
+DB=db;
+var tm=setTimeout(function(){note('تعذّر الوصول للنقاط المشتركة حاليًا، قد تكون قديمة')},10000);
+db.collection('girls').onSnapshot(function(sn){
+if(!sn.metadata.fromCache)clearTimeout(tm);
+sn.docs.forEach(function(d){var m=/^g(\d+)$/.exec(d.id);if(!m||!d.exists)return;var i=+m[1],n=NAMES[i];if(!n||pend[i]>0)return;var v=d.data()||{};data[n]=JSON.parse(JSON.stringify(v.days||{}));if(v.adj)ADJ[n]=v.adj;else delete ADJ[n]});
+local();note('النقاط محفوظة ومشتركة مع الجميع');
+var a=document.activeElement;if(!EDT&&!(a&&a.tagName==='INPUT'))render()
+},function(){clearTimeout(tm);note('تعذّر تحميل النقاط المشتركة')})
+})();
 render();
 </script>
 </body>
